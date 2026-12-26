@@ -1,32 +1,27 @@
 #!/bin/bash
+set -euo pipefail
 
-# Edit these to taste; headless.sh picks up the username and hostname automatically.
-TARGET_USER="rahul"
-TARGET_HOST="msi-b10mw"
-WIFI_SSID="JioFi4_19C854"
-WIFI_PASSWORD=""   # leave empty for an open (unencrypted) network
+# shellcheck disable=SC1091
+source /install.conf
 
 set_locale() {
-	sed -i 's/#en_US.UTF-8/en_US.UTF-8/g' /etc/locale.gen
+	sed -i 's/^#en_US\.UTF-8 UTF-8/en_US.UTF-8 UTF-8/' /etc/locale.gen
 	locale-gen
-	echo "LANG=en_US.UTF-8" >> /etc/locale.conf
+	echo "LANG=en_US.UTF-8" > /etc/locale.conf
 }
 set_date() {
-	ln -sf /usr/share/zoneinfo/Asia/Kolkata /etc/localtime
+	ln -sf "/usr/share/zoneinfo/$TIMEZONE" /etc/localtime
 	hwclock --systohc --utc
 	date
 }
 set_hostname() {
 	echo "$TARGET_HOST" > /etc/hostname
-	echo "127.0.0.1    localhost" >> /etc/hosts
-	echo "::1          localhost" >> /etc/hosts
-	echo "127.0.1.1    $TARGET_HOST" >> /etc/hosts
-}
-enable_networkmanager() {
-	systemctl enable NetworkManager
+	grep -qE '^127\.0\.0\.1[[:space:]]+localhost' /etc/hosts || echo "127.0.0.1    localhost" >> /etc/hosts
+	grep -qE '^::1[[:space:]]+localhost' /etc/hosts || echo "::1          localhost" >> /etc/hosts
+	grep -qE "^127\.0\.1\.1[[:space:]]+$TARGET_HOST" /etc/hosts || echo "127.0.1.1    $TARGET_HOST" >> /etc/hosts
 }
 setup_user() {
-	echo "Enter Passeord for Root"
+	echo "Enter Password for Root"
 	passwd
 	useradd -m -g users -G wheel -s /bin/bash "$TARGET_USER"
 	chfn "$TARGET_USER"
@@ -35,11 +30,12 @@ setup_user() {
 	EDITOR=nano visudo
 }
 setup_swap() {
-	dd if=/dev/zero of=/swapfile bs=1M count=8192 status=progress
+	# 8 GiB swap on ext4 root; on btrfs a swapfile needs a dedicated subvolume instead.
+	fallocate -l 8G /swapfile
 	chmod 0600 /swapfile
 	mkswap -U clear /swapfile
 	swapon /swapfile
-	echo -e "/swapfile\tnone\tswap\tpri=10\t0 0" >> /etc/fstab
+	grep -qE '^/swapfile[[:space:]]' /etc/fstab || echo -e "/swapfile\tnone\tswap\tpri=10\t0 0" >> /etc/fstab
 }
 setup_headless() {
 	./headless.sh "$TARGET_USER" "$WIFI_SSID" "$WIFI_PASSWORD"
@@ -48,9 +44,8 @@ setup_headless() {
 set_locale
 set_date
 set_hostname
-enable_networkmanager
 setup_user
 setup_headless
 setup_swap
-chmod 777 systemd-boot.sh
-./systemd-boot.sh
+chmod +x /systemd-boot.sh
+/systemd-boot.sh

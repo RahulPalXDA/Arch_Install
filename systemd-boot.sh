@@ -1,17 +1,35 @@
-root_uuid=$(blkid | grep nvme0n1p2 | cut -d ' ' -f 2 | sed 's/"//g')
+#!/bin/bash
+set -euo pipefail
+
+# shellcheck disable=SC1091
+source /install.conf
+
+[[ -d /sys/firmware/efi ]] || { echo "ERROR: not booted in UEFI mode; bootctl requires UEFI." >&2; exit 1; }
+
+root_uuid="$(findmnt -no UUID /)"
+[[ -n "$root_uuid" ]] || { echo "ERROR: could not determine root filesystem UUID." >&2; exit 1; }
+
+if grep -qm1 GenuineIntel /proc/cpuinfo; then
+	ucode="intel-ucode.img"
+else
+	ucode="amd-ucode.img"
+fi
 
 bootctl install
-echo 'editor no' >> /boot/loader/loader.conf
-echo 'default arch.conf' >> /boot/loader/loader.conf
+printf 'editor no\n' > /boot/loader/loader.conf
 
-echo -e "title	Arch Linux
-linux	/vmlinuz-linux-lts
-initrd	/intel-ucode.img
-initrd	/initramfs-linux-lts.img
-options	root='$root_uuid' rw" >> /boot/loader/entries/arch.conf
+cat > /boot/loader/entries/arch.conf <<EOF
+title	Arch Linux
+linux	/vmlinuz-$KERNEL
+initrd	/$ucode
+initrd	/initramfs-$KERNEL.img
+options	root=UUID=$root_uuid rw
+EOF
 
-echo -e "title	Arch Linux fallback
-linux	/vmlinuz-linux-lts
-initrd	/intel-ucode.img
-initrd	/initramfs-linux-lts-fallback.img
-options	root='$root_uuid' rw" >> /boot/loader/entries/arch-fallback.conf
+cat > /boot/loader/entries/arch-fallback.conf <<EOF
+title	Arch Linux fallback
+linux	/vmlinuz-$KERNEL
+initrd	/$ucode
+initrd	/initramfs-$KERNEL-fallback.img
+options	root=UUID=$root_uuid rw
+EOF
