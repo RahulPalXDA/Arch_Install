@@ -12,7 +12,7 @@ mount_parts() {
 	mount /dev/nvme0n1p1 /mnt/boot
 }
 base_install() {
-	pacstrap -i /mnt base base-devel linux-lts linux-firmware intel-ucode sudo nano git ntfs-3g ttf-dejavu ttf-indic-otf noto-fonts-emoji xdg-user-dirs networkmanager
+	pacstrap -i /mnt base base-devel linux-lts linux-firmware intel-ucode sudo nano git ntfs-3g ttf-dejavu ttf-indic-otf noto-fonts-emoji xdg-user-dirs networkmanager openssh avahi
 }
 gen_fstab () {
 	genfstab -U -p /mnt >> /mnt/etc/fstab
@@ -23,4 +23,5 @@ base_install
 gen_fstab
 cp -r pre.sh /mnt/pre.sh
 cp -r systemd-boot.sh /mnt/systemd-boot.sh
+cp -r headless.sh /mnt/headless.sh
 arch-chroot /mnt /bin/bash
